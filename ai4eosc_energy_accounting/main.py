@@ -54,7 +54,7 @@ def _split_time_chunks(start, end, step_seconds, max_points):
     """
     while start < end:
         remaining_steps = int((end - start).total_seconds() / step_seconds)
-        chunk_steps = min(remaining_steps, max_points)
+        chunk_steps = min(remaining_steps, max_points - 1)  # range is inclusive: N steps = N+1 points
         chunk_end = start + datetime.timedelta(seconds=chunk_steps * step_seconds)
         yield start, min(chunk_end, end)
         start = chunk_end + datetime.timedelta(seconds=step_seconds)
