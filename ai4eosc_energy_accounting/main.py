@@ -381,6 +381,20 @@ def run(cfg, dry_run: bool) -> int:
         )
         return 0
 
+    # Catch up one align_seconds window at a time, each one sent and
+    # checkpointed on its own, so a long outage doesn't become one huge record.
+    step = datetime.timedelta(seconds=cfg.pointer.align_seconds or 0)
+    start = extract_from
+    while start < extract_to:
+        end = min(start + step, extract_to) if step else extract_to
+        _run_window(cfg, start, end, dry_run)
+        if dry_run:  # pointer/state don't advance, so later windows would be wrong
+            break
+        start = end
+    return 0
+
+
+def _run_window(cfg, extract_from, extract_to, dry_run: bool) -> None:
     LOG.info(
         "Extracting container energy accounting for [%s -> %s]",
         extract_from,
@@ -415,7 +429,7 @@ def run(cfg, dry_run: bool) -> int:
         LOG.info("Dry run: not sending records or advancing the pointer/state")
         for r in records:
             LOG.info(r.cim_message())
-        return 0
+        return
 
     if records:
         if cfg.sender.type == "file":
@@ -435,7 +449,6 @@ def run(cfg, dry_run: bool) -> int:
     state_mod.write_open_allocations(
         cfg.pointer.open_allocations_file, open_allocations
     )
-    return 0
 
 
 def main(argv=None) -> int:

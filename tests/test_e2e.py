@@ -448,3 +448,28 @@ def test_sender_type_can_be_overridden_from_cli(tmp_path, mimir_server, cim_serv
     )
     assert rc == 0
     assert json.loads(output_path.read_text())
+
+
+def test_backlog_is_processed_one_align_window_at_a_time(tmp_path, mimir_server):
+    """A pointer far behind must be caught up in align_seconds windows, not as
+    one big query/record: each window is queried on its own."""
+    windows = []
+
+    def build(start, end):
+        windows.append((start, end))
+        return []
+
+    mimir_server.set_window_fn(build)
+    config_path = _write_config(
+        tmp_path,
+        mimir_server,
+        pointer={
+            "align_seconds": 600,
+            "initial_lookback_hours": 1,
+            "query_lag_seconds": 0,
+        },
+    )
+
+    assert main_mod.main(["--config", config_path, "--sender", "file"]) == 0
+    assert len(windows) >= 6
+    assert all(end - start <= 600 for start, end in windows)
