@@ -26,8 +26,18 @@ mimir:
   #   sum by(alloc_id, datacenter) (
   #     DCGM_FI_DEV_POWER_USAGE
   #     * on(UUID, instance) group_left(alloc_id)
-  #     nomad_gpu_allocation_info
+  #     (
+  #       nomad_gpu_allocation_info
+  #       and on(alloc_id)
+  #       label_replace(
+  #         scaph_process_power_consumption_microwatts,
+  #         "alloc_id", "$1", "container_label_com_hashicorp_nomad_alloc_id", "(.*)"
+  #       )
+  #     )
   #   )
+  # The scaphandre filter drops stale allocation_info rows (one-sample ghost
+  # series when a GPU changes owner), which otherwise make the join fail with
+  # 422 "duplicate series for the match group".
   # gpu_alloc_id_label: "alloc_id"
   step_seconds: 30
   verify_ssl: true
